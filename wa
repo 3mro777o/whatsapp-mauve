@@ -90,11 +90,27 @@ svcs() {  # svcs NAME|all -> sets SV (array of service names; empty = whole proj
   SV=(); [ "${1:-all}" = all ] && return 0; pdir "$1" >/dev/null; SV=("$1-sync" "$1-viewer")
 }
 running() { docker ps --filter "label=com.docker.compose.project=whatsapp-mauve" --format '{{.Label "com.docker.compose.service"}}' 2>/dev/null; }
-ts_serve() {  # ts_serve NAME on|off : optional `tailscale serve` https port from wa.conf (WA_TS_HTTPS)
-  local d p; d="$(pdir "$1")"; p="$(cget "$d" WA_TS_HTTPS)"; [ -n "$p" ] || return 0
-  command -v tailscale >/dev/null || { echo "wa: tailscale not installed, skipping WA_TS_HTTPS" >&2; return 0; }
-  if [ "$2" = on ]; then tailscale serve --bg --https="$p" "http://127.0.0.1:$(cget "$d" WA_PORT 8777)" >/dev/null || echo "wa: tailscale serve failed" >&2
-  else tailscale serve --https="$p" off >/dev/null 2>&1 || true; fi
+ts_serve() {  # ts_serve NAME on|off : `tailscale serve` https for the viewer; on also prints the link.
+  # Port = WA_TS_HTTPS, or automatic when WA_ACCESS is tailscale/lan: the port already serving this profile,
+  # else the first free one of 443 8443 10000. (Never automatic for local: serve traffic arrives from loopback.)
+  local d p lp host; d="$(pdir "$1")"; lp="$(cget "$d" WA_PORT 8777)"; p="$(cget "$d" WA_TS_HTTPS)"
+  [ -n "$p" ] || [ "$(cget "$d" WA_ACCESS local)" != local ] || return 0
+  command -v tailscale >/dev/null || { echo "wa: tailscale not installed, no https link" >&2; return 0; }
+  [ -n "$p" ] || p="$(tailscale serve status --json 2>/dev/null | python3 -c '
+import json, sys
+want, mode = "http://127.0.0.1:" + sys.argv[1], sys.argv[2]
+try: d = json.load(sys.stdin) or {}
+except ValueError: d = {}
+mine = [hp.rsplit(":", 1)[1] for hp, w in (d.get("Web") or {}).items() if (w.get("Handlers") or {}).get("/", {}).get("Proxy") == want]
+free = [p for p in ("443", "8443", "10000") if p not in (d.get("TCP") or {})]
+print((mine or (free if mode == "on" else []) or [""])[0])' "$lp" "$2")"
+  if [ "$2" = on ]; then
+    [ -n "$p" ] || { echo "wa: no free tailscale https port (set WA_TS_HTTPS in $d/wa.conf)" >&2; return 0; }
+    tailscale serve --bg --https="$p" "http://127.0.0.1:$lp" >/dev/null || { echo "wa: tailscale serve failed" >&2; return 0; }
+    host="$(tailscale status --json 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null)"
+    [ -n "$host" ] && say "$1: https://$host$([ "$p" = 443 ] || echo ":$p")/"
+  elif [ -n "$p" ]; then tailscale serve --https="$p" off >/dev/null 2>&1 || true; fi
+  return 0
 }
 conf_template() {  # conf_template NAME PORT > wa.conf text
   cat <<EOF
@@ -105,7 +121,7 @@ WA_PORT=$2                     # viewer
 WA_SYNC_PORT=$(($2 + 1))                # send API of wa-sync (127.0.0.1 only)
 WA_ACCESS=local                   # local | tailscale | lan (lan needs WA_PASSWORD)
 WA_PASSWORD=
-WA_TS_HTTPS=                      # optional: https port for 'tailscale serve' on the host (wa up/down manage it)
+WA_TS_HTTPS=                      # https port for 'tailscale serve' (wa up/down manage it); empty = automatic when WA_ACCESS is tailscale/lan
 WA_VIEWER_AUTOSTART=0             # 1 = viewer container also restarts with docker at boot
 WA_SESSION_DAYS=30
 # --- phone WhatsApp folder (contains Media/ and Databases/); empty = none (mounted read-only at /phone) ---
@@ -285,7 +301,7 @@ case "$cmd" in
       fi
     done
     dc up -d "${SV[@]}"
-    for t in $([ "$n" = all ] && names || echo "$n"); do ts_serve "$t" on; say "$t: http://127.0.0.1:$(cget "$PROFILES/$t" WA_PORT)/"; done ;;
+    for t in $([ "$n" = all ] && names || echo "$n"); do say "$t: http://127.0.0.1:$(cget "$PROFILES/$t" WA_PORT)/"; ts_serve "$t" on; done ;;
   down)
     n="${1:-all}"; svcs "$n"; for t in $([ "$n" = all ] && names || echo "$n"); do ts_serve "$t" off; done
     if [ "$n" = all ]; then dc down; else dc rm -sf "${SV[@]}"; fi ;;
