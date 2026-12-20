@@ -82,19 +82,19 @@ whatsapp-mauve/
 
 ## Commands you will use
 
-| You want to...               | Type                                                                  |
-| ---------------------------- | --------------------------------------------------------------------- |
-| Start everything             | `docker compose up -d`                                                |
-| Stop everything              | `docker compose down`                                                 |
-| See what is running          | `wa status`                                                           |
-| See the sync log             | `wa logs <name>`                                                      |
-| Create a new account         | `wa new <name>`                                                       |
-| Import a new phone backup    | `wa import <name> <path to WhatsApp folder>`                          |
-| Link with a QR code          | `wa link <name>`                                                      |
-| Set or change the PIN        | `wa pin <name>`                                                       |
-| Make a backup                | `wa backup <name> <destination>`                                      |
-| Restore a backup on a new machine | `wa restore <destination>/<name>`                                |
-| Change the code and apply it | edit in `src/`, then `docker compose build && docker compose up -d`   |
+| You want to...                    | Type                                                                |
+| --------------------------------- | ------------------------------------------------------------------- |
+| Start everything                  | `docker compose up -d`                                              |
+| Stop everything                   | `docker compose down`                                               |
+| See what is running               | `wa status`                                                         |
+| See the sync log                  | `wa logs <name>`                                                    |
+| Create a new account              | `wa new <name>`                                                     |
+| Import a new phone backup         | `wa import <name> <path to WhatsApp folder>`                        |
+| Link with a QR code               | `wa link <name>`                                                    |
+| Set or change the PIN             | `wa pin <name>`                                                     |
+| Make a backup                     | `wa backup <name> <destination>`                                    |
+| Restore a backup on a new machine | `wa restore <destination>/<name>`                                   |
+| Change the code and apply it      | edit in `src/`, then `docker compose build && docker compose up -d` |
 
 ## How changes and deletions are saved
 

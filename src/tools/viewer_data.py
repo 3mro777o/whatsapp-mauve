@@ -114,7 +114,7 @@ class ViewerData:
     # ---------- names ----------
     def load_names(self):
         db = self.db()
-        self.contacts = {r["jid"]: (r["name"], r["push"], r["verified"]) for r in db.execute("select * from contacts")}
+        self.contacts = {r["jid"]: (r["name"], r["push"], r["verified"], r["username"]) for r in db.execute("select * from contacts")}
         self.chat_rows = {r["id"]: r for r in db.execute("select * from chats")}
         self.id_by_jid = {r["jid"]: r["id"] for r in self.chat_rows.values()}
 
@@ -124,8 +124,8 @@ class ViewerData:
         if jid == "me":
             return "أنت"
         c = self.contacts.get(jid)
-        if c and (c[0] or c[1] or c[2]):
-            return c[0] or c[1] or c[2]
+        if c and any(c):  # my name > ~ their own name > @username > business name
+            return c[0] or (c[1] and "~ " + c[1]) or (c[3] and "@" + c[3]) or c[2]
         u = jid.split("@")[0]
         return "+" + u if u.isdigit() and jid.endswith("@s.whatsapp.net") else u
 
@@ -244,7 +244,7 @@ class ViewerData:
                 if url:
                     media.append([cid, idx, o["t"], "link", None, None, None, None, url, lk[0] if lk and lk[0] else None,
                                   None, "", None, "link"])
-        keep_empty = ctype in ("community", "announce", "channel", "status")
+        keep_empty = ctype in ("group", "community", "announce", "channel", "status")
         if not any(o.get("k") != "sys" for o in msgs) and not keep_empty:
             return None
         last = msgs[-1] if msgs else {"t": r["created"] or 0}

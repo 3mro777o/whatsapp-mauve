@@ -9,7 +9,7 @@
 // All database writes go through tools/archive_writer.py (JSON lines on its stdin).
 import makeWASocket, {
   useMultiFileAuthState, DisconnectReason, Browsers, downloadMediaMessage, normalizeMessageContent,
-  getContentType, WAMessageStubType, proto, jidNormalizedUser,
+  getContentType, WAMessageStubType, proto, jidNormalizedUser, fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import fs from "node:fs";
@@ -421,6 +421,7 @@ function groupMeta(g, full) {
       if (p.phoneNumber) alias(p.id, p.phoneNumber);
       if (p.lid) alias(p.lid, p.id);
       const j = isLid(p.id) && p.phoneNumber ? p.phoneNumber : p.id;
+      if (p.username) W({ op: "contact", jid: jidNormalizedUser(j), username: p.username });
       return { jid: jidNormalizedUser(j), admin: p.admin ? 1 : 0 };
     });
     W({ op: "members", chat_jid: g.id, members, full });
@@ -493,7 +494,9 @@ async function connect() {
     return; // stay idle (no restart loop); the check unit keeps reminding at login
   }
   setStatus("connecting");
+  const { version } = await fetchLatestWaWebVersion({}).catch(() => ({}));
   sock = makeWASocket({
+    ...(version ? { version } : {}),
     auth: state, logger, browser: Browsers.ubuntu("WA Archive"),
     markOnlineOnConnect: false, syncFullHistory: false, fireInitQueries: true,
     emitOwnEvents: true, generateHighQualityLinkPreview: false,
@@ -597,7 +600,7 @@ async function connect() {
     else if (c.phoneNumber) alias(c.id, c.phoneNumber);
     else if (c.lid) alias(c.lid, c.id);
     const jid = isLid(c.id) && c.phoneNumber ? c.phoneNumber : c.id;
-    if (c.name || c.notify || c.verifiedName) W({ op: "contact", jid, name: c.name, push: c.notify, verified: c.verifiedName });
+    if (c.name || c.notify || c.verifiedName || c.username) W({ op: "contact", jid, name: c.name, push: c.notify, verified: c.verifiedName, username: c.username });
   };
   sock.ev.on("contacts.upsert", cs => cs.forEach(contactEv));
   sock.ev.on("contacts.update", cs => cs.forEach(c => {
@@ -616,6 +619,7 @@ async function connect() {
       const pid = typeof p === "string" ? p : p.id, pn = typeof p === "object" ? p.phoneNumber : null;
       if (pn) alias(pid, pn);
       const jid = jidNormalizedUser(isLid(pid) && pn ? pn : pid);
+      if (typeof p === "object" && p.username) W({ op: "contact", jid, username: p.username });
       if (action === "add") W({ op: "member", chat_jid: id, jid, active: 1 });
       else if (action === "remove") W({ op: "member", chat_jid: id, jid, active: 0 });
       else if (action === "promote") W({ op: "member", chat_jid: id, jid, active: 1, admin: 1 });
@@ -666,6 +670,12 @@ function shutdown(sig) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("unhandledRejection", e => log("unhandled", e?.message || e));
+// a dropped connection inside a Baileys stream (media / history fetch) emits an unhandled 'error': log it, keep syncing
+process.on("uncaughtException", e => {
+  const net = /terminated|ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|aborted/i.test(`${e?.message} ${e?.cause?.code} ${e?.code}`);
+  log(net ? "network error (ignored)" : "fatal", e?.stack || e);
+  if (!net) process.exit(1);
+});
 
 // ---------------- local send API (wa-archive proxies here) ----------------
 // 127.0.0.1 only; every request needs X-WA-Token = state/api-token (constant-time compare).

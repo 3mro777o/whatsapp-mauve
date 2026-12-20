@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS contacts (
   name     TEXT,                           -- address book / vCard name
   push     TEXT,                           -- name the person set themselves
   verified TEXT,                           -- business verified name
+  username TEXT,                           -- WhatsApp @username, when WA provides it
   updated  INTEGER
 );
 

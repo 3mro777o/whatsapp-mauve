@@ -71,6 +71,11 @@ def migrate(db):
                 db.execute(f"alter table chats add column {c} {t}")
             except sqlite3.OperationalError:
                 pass
+    if "username" not in {r[1] for r in db.execute("pragma table_info(contacts)")}:
+        try:
+            db.execute("alter table contacts add column username TEXT")
+        except sqlite3.OperationalError:
+            pass
     db.commit()
 
 
@@ -166,7 +171,7 @@ class Archive:
             self.db.execute(f"update or ignore {t} set {col}=? where {col}=?", (pn, lid))
         old_c = self.db.execute("select * from contacts where jid=?", (lid,)).fetchone()
         if old_c:
-            self.contact(pn, name=old_c["name"], push=old_c["push"], verified=old_c["verified"], weak=True)
+            self.contact(pn, name=old_c["name"], push=old_c["push"], verified=old_c["verified"], username=old_c["username"], weak=True)
         # chats
         lid_cid = self.chat_by_jid.get(lid)
         if lid_cid:
@@ -198,17 +203,17 @@ class Archive:
         self.db.execute("update or ignore messages set chat_id=? where chat_id=?", (new, old))
         self.db.execute("update or ignore group_members set chat_id=? where chat_id=?", (new, old))
 
-    def contact(self, jid, name=None, push=None, verified=None, weak=False):
+    def contact(self, jid, name=None, push=None, verified=None, username=None, weak=False):
         """Upsert a contact; weak=True only fills empty fields."""
         jid = self.canon(jid)
         if not jid:
             return
-        cur = self.db.execute("select name, push, verified from contacts where jid=?", (jid,)).fetchone()
-        new = {"name": name or None, "push": push or None, "verified": verified or None}
+        cur = self.db.execute("select name, push, verified, username from contacts where jid=?", (jid,)).fetchone()
+        new = {"name": name or None, "push": push or None, "verified": verified or None, "username": username or None}
         if cur is None:
             if any(new.values()):
-                self.db.execute("insert into contacts (jid, name, push, verified, updated) values (?,?,?,?,?)",
-                                (jid, new["name"], new["push"], new["verified"], int(time.time())))
+                self.db.execute("insert into contacts (jid, name, push, verified, username, updated) values (?,?,?,?,?,?)",
+                                (jid, new["name"], new["push"], new["verified"], new["username"], int(time.time())))
                 self.touched.add("*")
             return
         upd = {k: v for k, v in new.items() if v and cur[k] != v and not (weak and cur[k])}

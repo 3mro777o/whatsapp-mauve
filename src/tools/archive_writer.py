@@ -3,7 +3,7 @@
 Writes JSON lines on stdout for wa-sync: {"job": {...}} (on-demand media downloads requested by the viewer).
 
 Events:
-  {"op":"alias","lid","pn"}                         {"op":"contact","jid","name"?,"push"?,"verified"?}
+  {"op":"alias","lid","pn"}                         {"op":"contact","jid","name"?,"push"?,"verified"?,"username"?}
   {"op":"chat","jid","subject"?,"type"?,"parent_jid"?,"archived"?,"created"?,"meta"?}
   {"op":"members","chat_jid","members":[{"jid","admin"}],"full":true}
   {"op":"member","chat_jid","jid","active","admin"?}
@@ -71,7 +71,7 @@ class Writer:
         if op == "alias":
             ar.set_alias(e["lid"], e["pn"])
         elif op == "contact":
-            ar.contact(e["jid"], name=e.get("name"), push=e.get("push"), verified=e.get("verified"))
+            ar.contact(e["jid"], name=e.get("name"), push=e.get("push"), verified=e.get("verified"), username=e.get("username"))
         elif op == "chat":
             f = {k: e.get(k) for k in ("subject", "type", "parent_jid", "archived", "created")}
             if f.get("parent_jid"):
