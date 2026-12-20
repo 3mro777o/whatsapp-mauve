@@ -8,6 +8,7 @@
 #   wa import <name> [PHONE_DIR]             phone WhatsApp folder -> decrypt msgstore + media (hardlink or copy)
 #   wa link <name>                           link as a WhatsApp device (QR in the terminal)
 #   wa pin <name> [--clear]                  viewer PIN lock
+#   wa auth <name> <user> [pw]|--del u|--list  viewer username+password (applies without restart)
 #   wa backup <name> <dest>                  copy the profile to <dest>/<name> (without cache/)
 #   wa restore <dir> [--move]                copy (or move) a profile folder into profiles/ and regenerate
 #   wa regen                                 regenerate every profiles/*/compose.yml + the root compose.yml include list
@@ -63,10 +64,10 @@ ${bld}  network_mode: host            # keeps loopback / tailscale-serve semanti
   mem_limit: 1g
   cpu_shares: 128
 services:
-  $n-sync:                      # live sync: starts with docker at boot
+  $n-sync:                      # WA_VIEWER_AUTOSTART=1 -> also starts with docker at boot
     <<: *app
     command: [sync]
-    restart: unless-stopped
+    restart: $rst
   $n-viewer:                    # WA_VIEWER_AUTOSTART=1 in wa.conf -> unless-stopped
     <<: *app
     command: [viewer]
@@ -338,6 +339,15 @@ PY
     dc up -d "$n-sync" ;;
   pin)
     n="${1:?name}"; pdir "$n" >/dev/null; regen; dc run --rm --no-deps -it "$n-viewer" "$([ "${2:-}" = --clear ] && echo clearpin || echo pin)" ;;
+  auth)
+    n="${1:?usage: wa auth <name> <user> [password] | --del <user> | --list}"; shift; pdir "$n" >/dev/null; regen
+    tty_opt="-i"; [ -t 0 ] && [ -t 1 ] && tty_opt="-it"
+    case "${1:-}" in
+      --list) dc run --rm --no-deps -T "$n-viewer" listauth ;;
+      --del)  dc run --rm --no-deps -T "$n-viewer" delauth "${2:?usage: wa auth $n --del <user>}" ;;
+      "")     die "usage: wa auth <name> <user> [password] | --del <user> | --list" ;;
+      *)      dc run --rm --no-deps $tty_opt "$n-viewer" setauth "$@" ;;
+    esac ;;
   shell) n="${1:?name}"; pdir "$n" >/dev/null; regen; dc run --rm --no-deps -it --entrypoint /entrypoint.sh "$n-sync" shell ;;
   build) say "building $LOCAL_IMAGE"; docker build -t "$LOCAL_IMAGE" --build-arg "VERSION=$(tr -d '[:space:]' < "$REPO/src/VERSION")" "$REPO/src" ;;
   backup)

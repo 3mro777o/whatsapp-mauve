@@ -45,9 +45,11 @@ JSON API (same-origin; clients limited by WA_ACCESS):
                       every provider with a key (WA_GIPHY_KEY, WA_KLIPY_KEY), merged; no key at all -> 503 "no key"; keys stay on the server
   GET    /api/giphy?q=&kind=gifs|stickers&offset=&limit=(max 50)  -> GIPHY JSON (the old route, kept)
 
-PIN lock: `wa-archive --set-pin` / `--clear-pin` (tools/viewer_lock.py). With a PIN, every path needs the
-wa_s session cookie (or header X-WA-Token = state/api-token, for background tools), except /login, /manifest.webmanifest
-and /icons/<file> (the login page shows the app icon). Without a PIN, nothing changes.
+PIN lock: `wa-archive --set-pin` / `--clear-pin`; username + password: `wa-archive --set-auth USER [PASSWORD|stdin]`,
+`--del-auth USER`, `--list-auth` (tools/viewer_lock.py; users replace the PIN). With any lock, every path needs the
+wa_s session cookie (or header X-WA-Token = state/api-token, for background tools), except /login, /logout, /api/lock,
+/manifest.webmanifest, /sw.js and /icons/<file> (the login page shows the app icon). Without a lock, nothing changes.
+  POST /api/login {"user","password"} (or {"pin"} while no users exist)   GET /logout -> session dropped, 302 /login
 
 /data/{chats,search,media,people}.json and /data/c/<id>.json are generated from archive.db (cached in
 memory, refreshed from the `changes` feed). Without archive.db the static files under data/ are served.
@@ -56,7 +58,7 @@ import base64, gzip, hmac, http.server, ipaddress, json, os, re, shutil, socket,
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import waconf
 import viewer_lock
-if "--set-pin" in sys.argv or "--clear-pin" in sys.argv: sys.exit(viewer_lock.cli(sys.argv))
+if any(a in sys.argv for a in ("--set-pin", "--clear-pin", "--set-auth", "--del-auth", "--list-auth")): sys.exit(viewer_lock.cli(sys.argv))
 import avatars_lib as av
 import sender
 import updater
@@ -90,12 +92,16 @@ def client_ip(addr):
 def is_loopback(addr): return any(client_ip(addr) in n for n in LOOPBACK)
 def is_allowed(addr): return any(client_ip(addr) in n for n in ALLOWED)
 def client_key(peer, headers):
-    # tailscale serve connects from loopback and passes the real client in X-Forwarded-For (its last hop)
-    xff = headers.get("X-Forwarded-For", "")
-    return "ip:" + (xff.split(",")[-1].strip() if xff and is_loopback(peer) else peer)
+    # cloudflared / tailscale serve connect from loopback and pass the real client IP
+    if is_loopback(peer):
+        cf = headers.get("CF-Connecting-IP", "").strip()
+        if cf: return "ip:" + cf
+        xff = headers.get("X-Forwarded-For", "")
+        if xff: return "ip:" + xff.split(",")[-1].strip()
+    return "ip:" + peer
 def is_https(headers):
     return headers.get("X-Forwarded-Proto", "").lower() == "https" or headers.get("Host", "").lower().endswith(".ts.net")
-PUBLIC = ("/login", "/api/login", "/api/logout", "/manifest.webmanifest")  # reachable without a session (PIN lock)
+PUBLIC = ("/login", "/logout", "/api/login", "/api/logout", "/api/lock", "/manifest.webmanifest", "/sw.js")  # reachable without a session
 PUBLIC_ICON = re.compile(r"/icons/[A-Za-z0-9][A-Za-z0-9._-]*")  # app icons: plain file names only (no dirs, no "..")
 MAX_BODY = 20 * 1024 * 1024
 LONG_CACHE = (f"/{waconf.MEDIA_DIR}/", "/thumbs/", "/fonts/")
@@ -288,12 +294,13 @@ class H(http.server.SimpleHTTPRequestHandler):
     def _lock_ok(self):
         """True if the request may go on; otherwise the refusal has already been sent."""
         p = self.path.split("?", 1)[0]
-        if not viewer_lock.pin_set() or p in PUBLIC or PUBLIC_ICON.fullmatch(p): return True
+        if not viewer_lock.auth_set() or p in PUBLIC or PUBLIC_ICON.fullmatch(p): return True
         tok = self.headers.get("X-WA-Token", "")
         if tok and hmac.compare_digest(tok.encode(), API_TOKEN.encode()): return True  # background tools
         if viewer_lock.session_ok(viewer_lock.cookie_token(self.headers.get("Cookie"))): return True
         self._denied = self.close_connection = True  # any request body is not read, so drop the connection
-        if p in ("/", "/index.html") or "text/html" in self.headers.get("Accept", ""):
+        is_api = p.startswith(("/api/", "/data/", f"/{waconf.MEDIA_DIR}/", "/thumbs/", "/user/"))
+        if not is_api and (p in ("/", "/index.html") or "text/html" in self.headers.get("Accept", "")):
             self.send_response(302); self.send_header("Location", "/login"); self.send_header("Content-Length", "0")
             self.end_headers()
         else:
@@ -303,25 +310,30 @@ class H(http.server.SimpleHTTPRequestHandler):
     def _login(self):
         raw = self._body(limit=1024)
         if raw is None: return
-        try: pin = json.loads(raw)["pin"]
-        except Exception: pin = None
-        if not isinstance(pin, str): return self._err(400, "pin required")
+        try: d = json.loads(raw)
+        except Exception: d = None
+        users = viewer_lock.users_set()
+        if not isinstance(d, dict) or not isinstance(d.get("password" if users else "pin"), str):
+            return self._err(400, "user and password required" if users else "pin required")
         ip = client_key(self.client_address[0], self.headers)
         with viewer_lock.login_mu:  # check + verify + record atomically (else N parallel guesses all pass the throttle)
             wait = max(viewer_lock.wait_left(ip), viewer_lock.wait_left(viewer_lock.GLOBAL))
             if wait:
                 secs = int(wait) + 1
                 return self._json({"ok": False, "error": "locked", "wait": secs}, 429, [("Retry-After", str(secs))])
-            ok = viewer_lock.check_pin(pin, viewer_lock.stored_pin())
+            ok = viewer_lock.check_user(d.get("user"), d["password"]) if users else viewer_lock.check_pin(d["pin"], viewer_lock.stored_pin())
             viewer_lock.record(ip, ok); viewer_lock.record(viewer_lock.GLOBAL, ok)
-        if not ok: return self._err(401, "wrong pin")
+        if not ok: return self._err(401, "wrong username or password" if users else "wrong pin")
         tok = viewer_lock.new_session()
         self._json({"ok": True}, extra=[("Set-Cookie", viewer_lock.set_cookie(tok, viewer_lock.SESSION_SECS, is_https(self.headers)))])
 
-    def _logout(self):
+    def _logout(self, redirect=False):
         tok = viewer_lock.cookie_token(self.headers.get("Cookie"))
         if tok: viewer_lock.drop_session(tok)
-        self._json({"ok": True}, extra=[("Set-Cookie", viewer_lock.set_cookie("", 0, is_https(self.headers)))])
+        clear = ("Set-Cookie", viewer_lock.set_cookie("", 0, is_https(self.headers)))
+        if not redirect: return self._json({"ok": True}, extra=[clear])
+        self.send_response(302); self.send_header("Location", "/login"); self.send_header(*clear)
+        self.send_header("Content-Length", "0"); self.send_header("Cache-Control", "no-store"); self.end_headers()
 
     def _login_page(self):
         with open(os.path.join(waconf.TOOLS, "login.html"), "rb") as f: body = f.read()
@@ -341,7 +353,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         for k, v in extra: self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD": self.wfile.write(body)
 
     def _err(self, code, msg): self._json({"ok": False, "error": msg}, code)
 
@@ -369,8 +381,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         m = re.fullmatch(r"/api/avatar/([^/]+)", p)
         try:
             if p == "/api/logout" and method == "POST": return self._logout()
-            if p == "/api/login" and method == "POST" and viewer_lock.pin_set(): return self._login()
-            if p == "/api/lock" and method == "GET": return self._json({"pin": viewer_lock.pin_set()})
+            if p == "/api/login" and method == "POST" and viewer_lock.auth_set(): return self._login()
+            if p == "/api/lock" and method == "GET": return self._json({"pin": viewer_lock.auth_set(), "users": viewer_lock.users_set()})
             if p == "/api/bookmarks" and method == "GET":
                 try:
                     with open(BOOKMARKS, encoding="utf-8") as f: data = json.load(f)
@@ -504,7 +516,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 
     # ---------- sending, sticker/GIF library, GIPHY (tools/sender.py) ----------
     def _can_send(self):
-        if viewer_lock.pin_set(): return True
+        if viewer_lock.auth_set(): return True
         # no PIN: this machine only, and only under a loopback Host name (a rebound DNS name would otherwise pass the Origin check)
         if ACCESS == "local" and re.fullmatch(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?", self.headers.get("Host", "").lower()): return True
         self.close_connection = True  # a request body, if any, is not read
@@ -646,7 +658,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def do_GET(self):
-        if self.path.split("?", 1)[0] == "/login" and viewer_lock.pin_set(): return self._login_page()
+        p = self.path.split("?", 1)[0]
+        if p == "/logout": return self._logout(redirect=True)
+        if p == "/login" and viewer_lock.auth_set():
+            if viewer_lock.session_ok(viewer_lock.cookie_token(self.headers.get("Cookie"))):  # already signed in
+                self.send_response(302); self.send_header("Location", "/"); self.send_header("Content-Length", "0"); self.send_header("Cache-Control", "no-store"); self.end_headers(); return
+            return self._login_page()
         if self.path.startswith("/api/"): return self._api("GET")
         if VD and self.path.startswith("/data/") and self.path.split("?")[0].endswith(".json"):
             try: return self._data()
@@ -656,7 +673,10 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith("/api/"): return self._err(405, "use GET")
         return super().do_HEAD()
     def do_PUT(self): return self._api("PUT") if self.path.startswith("/api/") else self._err(405, "method not allowed")
-    def do_POST(self): return self._api("POST") if self.path.startswith("/api/") else self._err(405, "method not allowed")
+    def do_POST(self):
+        if self.path.split("?", 1)[0] == "/logout":
+            return self._logout(redirect=True) if self._allowed() else None
+        return self._api("POST") if self.path.startswith("/api/") else self._err(405, "method not allowed")
     def do_DELETE(self): return self._api("DELETE") if self.path.startswith("/api/") else self._err(405, "method not allowed")
 
     # ---------- static with Range ----------
@@ -719,7 +739,7 @@ srv.daemon_threads = True
 if updater.enabled(): updater.info()  # warms the release cache in the background
 url = f"http://127.0.0.1:{PORT}/"
 print(f"WhatsApp Archive [{ACCESS}]: {url}  (Ctrl+C للإيقاف)")
-print("  قفل الرمز: مفعّل" if viewer_lock.pin_set() else "  بدون قفل: شغّل tools/wa-archive --set-pin لتحمي العارض", flush=True)
+print("  قفل: اسم مستخدم وكلمة سر" if viewer_lock.users_set() else "  قفل الرمز: مفعّل" if viewer_lock.pin_set() else "  بدون قفل: شغّل tools/wa-archive --set-auth USER لتحمي العارض", flush=True)
 if ACCESS in ("tailscale", "lan"):
     name, ip = tailscale_names()
     if name: print(f"  Tailscale: http://{name}:{PORT}/   http://{ip}:{PORT}/")

@@ -2246,7 +2246,8 @@ $("#infoin").addEventListener("click",e=>{
 });
 $("#mvbtn").onclick=()=>openMV();
 $("#newlbl").onclick=()=>labelDialog(null);
-let pinOn=false;fetch(API+"/lock",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(d=>{pinOn=!!d.pin}).catch(()=>{});
+let pinOn=false,usersOn=false;fetch(API+"/lock",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(d=>{pinOn=!!d.pin;usersOn=!!d.users}).catch(()=>{});
+Object.assign(I18N.en,{"تسجيل الخروج":"Sign out","تغيير الخادم":"Change server"});Object.assign(I18N.tr,{"تسجيل الخروج":"Çıkış yap","تغيير الخادم":"Sunucuyu değiştir"});Object.assign(I18N.de,{"تسجيل الخروج":"Abmelden","تغيير الخادم":"Server wechseln"});
 $("#smenu").hidden=false;$("#qhint").textContent=hintText();
 function hintText(){return `"${tr("عبارة")}" · ${tr("from:اسم")} · from:me · after:YYYY-MM-DD · before:YYYY-MM-DD`}
 let statsN=null;
@@ -2262,7 +2263,8 @@ function setLang(l){
 }
 // the ⋮ menu: language is a sub-page (chevron row; the sub-page starts with a back row), lock only when a PIN is set
 const menuAt=(x,y)=>showPop(x,y,[{label:tr("اللغة"),ic:"globe",chev:1,fn:()=>langMenu(x,y)},
-  pinOn?{label:tr("قفل الآن"),ic:"lock",fn:()=>fetch(API+"/logout",{method:"POST"}).catch(()=>{}).then(()=>location.replace("/login"))}:null]);
+  window.WAAndroid?{label:tr("تغيير الخادم"),ic:"link",fn:()=>window.WAAndroid.changeServer()}:null,
+  pinOn?{label:tr(usersOn?"تسجيل الخروج":"قفل الآن"),ic:"lock",fn:()=>fetch(API+"/logout",{method:"POST"}).catch(()=>{}).then(()=>location.replace("/login"))}:null]);
 function langMenu(x,y){showPop(x,y,[{label:tr("رجوع"),ic:"chev",back:1,fn:()=>menuAt(x,y)},
   ...LANGS.map(([k,n])=>({label:n,ic:k===LANG?"ok":"",fn:()=>setLang(k)}))]);pop.classList.add("sub")}
 $("#smenu").onclick=e=>{const r=e.currentTarget.getBoundingClientRect();menuAt(r.right,r.bottom+4)};$("#thbtn").onclick=openThemePicker;

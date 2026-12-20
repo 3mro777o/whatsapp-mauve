@@ -5,74 +5,117 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="data:,">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WA Archive">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>أرشيف واتساب · الدخول</title>
 <style>
   :root{--accent:#cba6f7;--accenth:color-mix(in srgb,var(--accent) 88%,#000);--bg:#000;--panel:#181825;--text:#cdd6f4;--sub:#9399b2;--field:#11111b;--line:#313244;--danger:#f38ba8;--onaccent:#1e1e2e}
   *{box-sizing:border-box}
-  html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
-  body{display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif}
-  @media (max-width:760px) and (orientation:portrait){body{align-items:flex-start;padding-top:22vh}}
-  main{width:100%;max-width:340px;padding:26px 22px;border-radius:20px;background:var(--panel);text-align:center}
-  .logo{display:block;width:76px;height:76px;margin:0 auto 14px;border-radius:22%}
-  h1{margin:0 0 6px;font-size:20px;font-weight:700;color:var(--accent)}
-  .sub{margin:0 0 22px;font-size:14px;color:var(--sub)}
-  form{display:grid;gap:12px}
-  input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--text);font:inherit;font-size:16px;text-align:center;outline:none}
-  input:focus{border-color:var(--accent)}
-  button{padding:13px;border:0;border-radius:12px;background:var(--accent);color:var(--onaccent);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
-  button:hover{background:var(--accenth)}
+  html,body{min-height:100%;margin:0;background:var(--bg);color:var(--text)}
+  body{display:flex;align-items:center;justify-content:center;min-height:100dvh;
+    padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
+    background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%) var(--bg)}
+  main{width:100%;max-width:380px;padding:30px 24px 22px;border-radius:24px;background:var(--panel);border:1px solid var(--line);box-shadow:0 20px 60px #0008}
+  .logo{display:block;width:72px;height:72px;margin:0 auto 14px;border-radius:22%}
+  h1{margin:0 0 4px;font-size:21px;font-weight:700;color:var(--accent);text-align:center}
+  .sub{margin:0 0 20px;font-size:14px;color:var(--sub);text-align:center}
+  form{display:grid;gap:14px}
+  label,.fld{display:grid;gap:6px;font-size:13px;color:var(--sub)}
+  .srv{display:flex;align-items:center;gap:8px;padding:11px 14px;border:1px dashed var(--line);border-radius:12px;background:var(--field);font-size:14px;color:var(--text);direction:ltr;overflow:hidden}
+  .srv b{width:8px;height:8px;flex:none;border-radius:50%;background:#a6e3a1}
+  .srv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--text);font:inherit;font-size:16px;outline:none}
+  input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+  #u,#p{direction:ltr;text-align:start}
+  [dir=rtl] #u,[dir=rtl] #p{text-align:right}
+  .pw{position:relative}
+  .pw input{padding-inline-end:46px}
+  .eye{position:absolute;inset-block:0;inset-inline-end:4px;width:40px;padding:0;border:0;background:none;color:var(--sub);cursor:pointer;font-size:18px}
+  button[type=submit]{margin-top:4px;padding:14px;border:0;border-radius:12px;background:var(--accent);color:var(--onaccent);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+  button[type=submit]:hover{background:var(--accenth)}
   button:disabled{opacity:.6;cursor:default}
-  #e{min-height:1.4em;margin:12px 0 0;font-size:14px;color:var(--danger)}
+  #e{min-height:1.4em;margin:12px 0 0;font-size:14px;color:var(--danger);text-align:center}
+  .langs{display:flex;justify-content:center;gap:6px;margin-top:6px}
+  .langs button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--sub);font:inherit;font-size:12px;cursor:pointer}
+  .langs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <img class="logo" src="/icons/icon-192.png" alt="" width="76" height="76">
+  <img class="logo" src="/icons/icon-192.png" alt="" width="72" height="72">
   <h1 id="t-h1">أرشيف واتساب</h1>
-  <p class="sub" id="t-sub">أدخل الرمز للدخول</p>
-  <form id="f">
-    <input id="p" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="256" autofocus required aria-label="الرمز" placeholder="الرمز">
+  <p class="sub" id="t-sub">سجّل الدخول للمتابعة</p>
+  <form id="f" autocomplete="on">
+    <div class="fld"><span id="t-srv">الخادم</span><div class="srv"><b></b><span id="srv"></span></div></div>
+    <label id="lu"><span id="t-user">اسم المستخدم</span>
+      <input id="u" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64" required></label>
+    <label><span id="t-pass">كلمة السر</span>
+      <span class="pw"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="256" required>
+      <button class="eye" id="eye" type="button" aria-label="show">👁</button></span></label>
     <button id="b" type="submit">دخول</button>
   </form>
   <p id="e" role="alert"></p>
+  <div class="langs" id="langs"></div>
 </main>
 <script>
 // i18n: the viewer's language (localStorage wa.lang); the Arabic text above is the default
 const LT = {
-  ar: { title: "أرشيف واتساب · الدخول", h1: "أرشيف واتساب", sub: "أدخل الرمز للدخول", ph: "الرمز", btn: "دخول", rate: "محاولات كثيرة. استنى {n} ثانية", wrong: "الرمز غلط", generic: "ما قدرنا نتحقق، جرّب مرة ثانية", net: "ما قدرنا نتصل بالعارض، جرّب مرة ثانية" },
-  en: { title: "WhatsApp Archive · Sign in", h1: "WhatsApp Archive", sub: "Enter the passcode to continue", ph: "Passcode", btn: "Sign in", rate: "Too many attempts. Wait {n} seconds", wrong: "Wrong passcode", generic: "Couldn't verify, please try again", net: "Couldn't reach the viewer, please try again" },
-  tr: { title: "WhatsApp Arşivi · Giriş", h1: "WhatsApp Arşivi", sub: "Devam etmek için şifreyi girin", ph: "Şifre", btn: "Giriş", rate: "Çok fazla deneme. {n} saniye bekleyin", wrong: "Şifre yanlış", generic: "Doğrulanamadı, lütfen tekrar deneyin", net: "Görüntüleyiciye ulaşılamadı, lütfen tekrar deneyin" },
-  de: { title: "WhatsApp-Archiv · Anmeldung", h1: "WhatsApp-Archiv", sub: "Gib den Zugangscode ein, um fortzufahren", ph: "Zugangscode", btn: "Anmelden", rate: "Zu viele Versuche. Warte {n} Sekunden", wrong: "Falscher Zugangscode", generic: "Konnte nicht überprüft werden, bitte versuche es erneut", net: "Der Viewer ist nicht erreichbar, bitte versuche es erneut" },
+  ar: { name: "العربية", title: "أرشيف واتساب · الدخول", h1: "أرشيف واتساب", sub: "سجّل الدخول للمتابعة", subPin: "أدخل الرمز للدخول", srv: "الخادم", user: "اسم المستخدم", pass: "كلمة السر", pin: "الرمز", btn: "دخول", rate: "محاولات كثيرة. استنى {n} ثانية", wrong: "اسم المستخدم أو كلمة السر غلط", wrongPin: "الرمز غلط", generic: "ما قدرنا نتحقق، جرّب مرة ثانية", net: "ما قدرنا نتصل بالخادم، جرّب مرة ثانية" },
+  en: { name: "English", title: "WhatsApp Archive · Sign in", h1: "WhatsApp Archive", sub: "Sign in to continue", subPin: "Enter the passcode to continue", srv: "Server", user: "Username", pass: "Password", pin: "Passcode", btn: "Sign in", rate: "Too many attempts. Wait {n} seconds", wrong: "Wrong username or password", wrongPin: "Wrong passcode", generic: "Couldn't verify, please try again", net: "Couldn't reach the server, please try again" },
+  tr: { name: "Türkçe", title: "WhatsApp Arşivi · Giriş", h1: "WhatsApp Arşivi", sub: "Devam etmek için giriş yapın", subPin: "Devam etmek için şifreyi girin", srv: "Sunucu", user: "Kullanıcı adı", pass: "Parola", pin: "Şifre", btn: "Giriş", rate: "Çok fazla deneme. {n} saniye bekleyin", wrong: "Kullanıcı adı veya parola yanlış", wrongPin: "Şifre yanlış", generic: "Doğrulanamadı, lütfen tekrar deneyin", net: "Sunucuya ulaşılamadı, lütfen tekrar deneyin" },
+  de: { name: "Deutsch", title: "WhatsApp-Archiv · Anmeldung", h1: "WhatsApp-Archiv", sub: "Melde dich an, um fortzufahren", subPin: "Gib den Zugangscode ein, um fortzufahren", srv: "Server", user: "Benutzername", pass: "Passwort", pin: "Zugangscode", btn: "Anmelden", rate: "Zu viele Versuche. Warte {n} Sekunden", wrong: "Falscher Benutzername oder falsches Passwort", wrongPin: "Falscher Zugangscode", generic: "Konnte nicht überprüft werden, bitte versuche es erneut", net: "Der Server ist nicht erreichbar, bitte versuche es erneut" },
 };
-let LG = "ar";
+const $ = id => document.getElementById(id);
+const f = $("f"), u = $("u"), p = $("p"), b = $("b"), e = $("e");
+let LG = "ar", PIN = false;  // PIN: legacy passcode mode (no users configured on the server)
 try { const v = localStorage.getItem("wa.lang"); if (LT[v]) LG = v } catch {}
-const T = LT[LG];
-document.documentElement.lang = LG;
-document.documentElement.dir = LG === "ar" ? "rtl" : "ltr";
-document.title = T.title;
-document.getElementById("t-h1").textContent = T.h1;
-document.getElementById("t-sub").textContent = T.sub;
-document.getElementById("p").placeholder = T.ph;
-document.getElementById("p").setAttribute("aria-label", T.ph);
-document.getElementById("b").textContent = T.btn;
+$("srv").textContent = location.host;
+function draw() {
+  const T = LT[LG];
+  document.documentElement.lang = LG;
+  document.documentElement.dir = LG === "ar" ? "rtl" : "ltr";
+  document.title = T.title;
+  $("t-h1").textContent = T.h1;
+  $("t-sub").textContent = PIN ? T.subPin : T.sub;
+  $("t-srv").textContent = T.srv;
+  $("t-user").textContent = T.user;
+  $("t-pass").textContent = PIN ? T.pin : T.pass;
+  b.textContent = T.btn;
+  $("langs").replaceChildren(...Object.entries(LT).map(([k, v]) => {
+    const x = document.createElement("button"); x.type = "button"; x.textContent = v.name; x.setAttribute("aria-pressed", k === LG);
+    x.onclick = () => { LG = k; try { localStorage.setItem("wa.lang", k) } catch {} draw() };
+    return x;
+  }));
+}
+function mode(pin) { PIN = pin; $("lu").hidden = pin; u.required = !pin; draw(); (pin ? p : u.value ? p : u).focus() }
+draw(); mode(false);
+fetch("/api/lock", { cache: "no-store" }).then(r => r.ok ? r.json() : {}).then(d => { if (d.pin && !d.users) mode(true) }).catch(() => {});
+$("eye").onclick = () => { p.type = p.type === "password" ? "text" : "password"; p.focus() };
 // colors the viewer saved last time (localStorage wa.loginTheme); none saved = the defaults above
 try {
   const t = JSON.parse(localStorage.getItem("wa.loginTheme") || "{}");
   for (const k of ["accent", "bg", "panel", "text", "sub", "field", "line", "danger", "onaccent"])
     if (/^#[0-9a-f]{3,8}$/i.test(t[k])) document.documentElement.style.setProperty("--" + k, t[k]);
 } catch {}
-const f = document.getElementById("f"), p = document.getElementById("p"), b = document.getElementById("b"), e = document.getElementById("e");
 f.addEventListener("submit", async ev => {
   ev.preventDefault();
+  const T = LT[LG];
   e.textContent = ""; b.disabled = true;
   try {
-    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: p.value }), cache: "no-store" });
+    const body = PIN ? { pin: p.value } : { user: u.value.trim(), password: p.value };
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
     if (r.ok || r.status === 404) return location.replace("/");  // 404: no lock any more
     const d = await r.json().catch(() => ({}));
     e.textContent = r.status === 429 ? T.rate.replace("{n}", d.wait || 30)
-      : r.status === 401 ? T.wrong : T.generic;
+      : r.status === 401 ? (PIN ? T.wrongPin : T.wrong) : T.generic;
   } catch {
     e.textContent = T.net;
   }

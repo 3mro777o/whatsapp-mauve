@@ -1,5 +1,5 @@
 #!/bin/sh
-# Dispatch: sync | viewer | link | import [args] | pin | clearpin | shell.  The profile folder (profiles/<name>) is /data (WA_HOME).
+# Dispatch: sync | viewer | link | import [args] | pin | clearpin | setauth USER [PASSWORD|stdin] | shell.  The profile folder (profiles/<name>) is /data (WA_HOME).
 set -e
 cd /app
 [ -f "$WA_HOME/wa.conf" ] || { echo "no wa.conf in $WA_HOME: create the profile with 'wa new <name>' and mount it at /data" >&2; exit 2; }
@@ -14,6 +14,9 @@ case "$cmd" in
   import)   [ $# -gt 0 ] || set -- --latest; exec python3 tools/import_msgstore.py "$@" ;;
   pin)      exec python3 tools/wa-archive --set-pin ;;
   clearpin) exec python3 tools/wa-archive --clear-pin ;;
+  setauth)  exec python3 tools/wa-archive --set-auth "$@" ;;
+  delauth)  exec python3 tools/wa-archive --del-auth "$@" ;;
+  listauth) exec python3 tools/wa-archive --list-auth ;;
   shell)    exec bash "$@" ;;
-  *)        echo "usage: sync|link|viewer|import [args]|pin|clearpin|shell" >&2; exit 1 ;;
+  *)        echo "usage: sync|link|viewer|import [args]|pin|clearpin|setauth USER [PASSWORD]|delauth USER|listauth|shell" >&2; exit 1 ;;
 esac
