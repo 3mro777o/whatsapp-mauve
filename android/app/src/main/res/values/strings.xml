@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WA Archive</string>
+    <string name="server_subtitle">Enter your WA Archive server URL</string>
+    <string name="server_label">Server URL</string>
+    <string name="server_hint">https://wa.example.com</string>
+    <string name="btn_continue">Continue</string>
+    <string name="btn_connecting">Connecting…</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_retry">Retry</string>
+    <string name="change_server">Change server</string>
+    <string name="err_invalid_url">Enter a valid server URL (e.g. https://wa.example.com)</string>
+    <string name="err_unreachable">Could not reach the server. Check the URL and connection.</string>
+    <string name="err_not_wa">Server responded, but does not look like WA Archive.</string>
+    <string name="err_tls">Secure connection (TLS/SSL) failed for this server.</string>
+    <string name="err_timeout">Connection timed out. Check if the server is online.</string>
+    <string name="offline_title">Could not connect</string>
+    <string name="download_started">Downloading %1$s…</string>
+    <string name="download_failed">Download failed</string>
+</resources>

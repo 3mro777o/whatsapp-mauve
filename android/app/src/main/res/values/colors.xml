@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_black">#000000</color>
+    <color name="panel">#181825</color>
+    <color name="field">#11111B</color>
+    <color name="line">#313244</color>
+    <color name="accent">#CBA6F7</color>
+    <color name="accent_pressed">#B48AE8</color>
+    <color name="on_accent">#1E1E2E</color>
+    <color name="text_primary">#CDD6F4</color>
+    <color name="text_sub">#9399B2</color>
+    <color name="danger">#F38BA8</color>
+    <color name="online">#A6E3A1</color>
+</resources>

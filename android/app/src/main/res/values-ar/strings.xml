@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WA Archive</string>
+    <string name="server_subtitle">أدخل رابط خادم أرشيف واتساب للمتابعة</string>
+    <string name="server_label">رابط الخادم</string>
+    <string name="server_hint">https://wa.example.com</string>
+    <string name="btn_continue">متابعة</string>
+    <string name="btn_connecting">جارٍ الاتصال…</string>
+    <string name="btn_cancel">إلغاء</string>
+    <string name="btn_retry">إعادة المحاولة</string>
+    <string name="change_server">تغيير الخادم</string>
+    <string name="err_invalid_url">أدخل رابط خادم صحيح (مثلاً https://wa.example.com)</string>
+    <string name="err_unreachable">تعذّر الوصول إلى الخادم. تأكد من الرابط والإنترنت.</string>
+    <string name="err_not_wa">استجاب الخادم لكنه لا يبدو خادم WA Archive.</string>
+    <string name="err_tls">فشل الاتصال الآمن (TLS/SSL) مع هذا الخادم.</string>
+    <string name="err_timeout">انتهت مهلة الاتصال. تأكد أن الخادم يعمل.</string>
+    <string name="offline_title">تعذّر الاتصال بالخادم</string>
+    <string name="download_started">جارٍ تنزيل %1$s…</string>
+    <string name="download_failed">فشل التنزيل</string>
+</resources>
